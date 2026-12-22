@@ -1,68 +1,107 @@
-import os
-import pickle
-import joblib
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix,f1_score,roc_auc_score, precision_score, recall_score
-from preprocessing import preprocessing_split
-x_train, x_test, y_train, y_test, selected_features, scaler = preprocessing_split('C:\\Users\\HP\\OneDrive\\Desktop\\MLOPS\\HeartDisease\\data\\heart.csv')
 
-model_path='HeartDisease/models/'
+import os
+import json
+import pickle
+import numpy as np
+import joblib
+
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    roc_auc_score,
+    precision_score,
+    recall_score
+)
+
+
 def evaluate_model(model_path, X_test, y_test):
-    model_files = [f for f in os.listdir(model_path) if f.endswith('_model.pkl')]
+
+    model_files = [
+        f for f in os.listdir(model_path)
+        if f.endswith("_model.pkl")
+    ]
+
     results = {}
-    models_dict={}
+    models_dict = {}
+
     for model_file in model_files:
-        with open(os.path.join(model_path, model_file), 'rb') as f:
+
+        with open(
+            os.path.join(model_path, model_file), "rb"
+        ) as f:
             model = pickle.load(f)
 
-             # Store model for later comparison
-            models_dict[model_file] = model
+        models_dict[model_file] = model
 
-            print(f"\nEvaluating Model: {model_file}")
+        print(f"\nEvaluating: {model_file}")
 
-            
-            y_pred= model.predict(X_test)
+        y_pred = model.predict(X_test)
 
-            accuracy=accuracy_score(y_test,y_pred)
-            print(f"Accuracy: {accuracy:.2f}")
+        accuracy = accuracy_score(y_test, y_pred)
+        f1 = f1_score(y_test, y_pred, zero_division=0)
+        precision = precision_score(
+            y_test, y_pred, zero_division=0
+        )
+        recall = recall_score(
+            y_test, y_pred, zero_division=0
+        )
 
-            cm=confusion_matrix(y_test,y_pred)
-            print("\nConfusion Matrix:")
-            print(cm)
-
-            f1=f1_score(y_test,y_pred)
-            print(f"F1 Score: {f1:.2f}")
-
+        # Use predicted probabilities for ROC-AUC
+        if hasattr(model, "predict_proba"):
+            y_score = model.predict_proba(X_test)[:, 1]
+            auc_score = roc_auc_score(y_test, y_score)
+        else:
             auc_score = roc_auc_score(y_test, y_pred)
-            print(f"ROC AUC Score: {auc_score:.2f}")
 
-            precision_score_value = precision_score(y_test, y_pred)
-            print(f"Precision Score: {precision_score_value:.2f}")
+        print("Accuracy:", round(accuracy, 2))
+        print("Confusion Matrix:\n", confusion_matrix(y_test, y_pred))
+        print("F1 Score:", round(f1, 2))
+        print("ROC AUC:", round(auc_score, 2))
+        print("Precision:", round(precision, 2))
+        print("Recall:", round(recall, 2))
 
-            recall_score_value = recall_score(y_test, y_pred)
-            print(f"Recall Score: {recall_score_value:.2f}")
+        results[model_file] = {
+            "accuracy": float(accuracy),
+            "f1_score": float(f1),
+            "roc_auc_score": float(auc_score),
+            "precision_score": float(precision),
+            "recall_score": float(recall)
+        }
 
-            print('..............................')
+    # Select best model using accuracy
+    best_model_name = max(
+        results,
+        key=lambda x: results[x]["accuracy"]
+    )
+
+    best_model = models_dict[best_model_name]
+
+    os.makedirs("models", exist_ok=True)
+    os.makedirs("metrics", exist_ok=True)
+
+    joblib.dump(best_model, "models/best_model.pkl")
+
+    with open("metrics/scores.json", "w") as f:
+        json.dump(results, f, indent=4)
+
+    print("\nBest model:", best_model_name)
+    print("Evaluation completed!")
 
 
+def main():
 
-            results[model_file]={
-                'accuracy': accuracy,
-                'f1_score': f1,
-                'roc_auc_score': auc_score,
-                'precision_score': precision_score_value,
-                'recall_score': recall_score_value
-            }
-            
+    data = np.load("processed/train_test.npz")
 
-# 🔍 Select Best Model Based on Accuracy (can change to 'roc_auc' or 'f1_score')
-    best_model_name = max(results, key=lambda x: results[x]['accuracy'])
-    best_model= models_dict[best_model_name]
-    #save the best_model in models folder
-    best_model_path = os.path.join(model_path, "best_model.pkl")
-    joblib.dump(best_model, best_model_path)
+    X_test = data["X_test"]
+    y_test = data["y_test"]
 
-    return results, best_model_name, best_model
+    evaluate_model(
+        "models/trained",
+        X_test,
+        y_test
+    )
 
 
-        
-evaluate_model(model_path, x_test, y_test)
+if __name__ == "__main__":
+    main()

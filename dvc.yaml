@@ -1,0 +1,30 @@
+
+stages:
+
+  preprocess:
+    cmd: python preprocessing.py
+    deps:
+      - preprocessing.py
+      - data/heart.csv
+    outs:
+      - processed/train_test.npz
+      - models/preprocessing
+
+  train:
+    cmd: python train.py
+    deps:
+      - train.py
+      - processed/train_test.npz
+    outs:
+      - models/trained
+
+  evaluate:
+    cmd: python evaluate_model.py
+    deps:
+      - evaluate_model.py
+      - processed/train_test.npz
+      - models/trained
+    outs:
+      - models/best_model.pkl
+    metrics:
+      - metrics/scores.json

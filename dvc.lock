@@ -1,0 +1,65 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: python preprocessing.py
+    deps:
+    - path: data/heart.csv
+      hash: md5
+      md5: f7265baea21f70575307f56c82ee5e66
+      size: 36840
+    - path: preprocessing.py
+      hash: md5
+      md5: ee8b947a3361ff774e0ccc5e3f57787a
+      size: 3589
+    outs:
+    - path: models/preprocessing
+      hash: md5
+      md5: 6f9fc65db37c099fec5f63d854078ed7.dir
+      size: 2041796
+      nfiles: 4
+    - path: processed/train_test.npz
+      hash: md5
+      md5: 8273a06f90eb8a06e1759021e6b15d62
+      size: 11094
+  train:
+    cmd: python train.py
+    deps:
+    - path: processed/train_test.npz
+      hash: md5
+      md5: 8273a06f90eb8a06e1759021e6b15d62
+      size: 11094
+    - path: train.py
+      hash: md5
+      md5: 32933502a5a4a957e9dc29e55cb67200
+      size: 2064
+    outs:
+    - path: models/trained
+      hash: md5
+      md5: 5e493a33f543866fbe320d5c4cf8aab6.dir
+      size: 556254
+      nfiles: 3
+  evaluate:
+    cmd: python evaluate_model.py
+    deps:
+    - path: evaluate_model.py
+      hash: md5
+      md5: 65e7c8f5eacdd73cb9e76a1edd54524c
+      size: 2650
+    - path: models/trained
+      hash: md5
+      md5: 5e493a33f543866fbe320d5c4cf8aab6.dir
+      size: 556254
+      nfiles: 3
+    - path: processed/train_test.npz
+      hash: md5
+      md5: 8273a06f90eb8a06e1759021e6b15d62
+      size: 11094
+    outs:
+    - path: metrics/scores.json
+      hash: md5
+      md5: cb11d5e4335fb43fb0aace29f354401b
+      size: 781
+    - path: models/best_model.pkl
+      hash: md5
+      md5: b9165acf7e0ea028ef5df73894946f67
+      size: 118061
